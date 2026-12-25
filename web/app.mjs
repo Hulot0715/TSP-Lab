@@ -1,6 +1,6 @@
-import {createLab} from './lab.mjs?v=3';
+import {createLab} from './lab.mjs?v=4';
 import {benchmarkPanel} from './benchmark.mjs?v=3';
-import {historyPanel} from './records.mjs?v=3';
+import {historyPanel} from './records.mjs?v=4';
 
 const main=document.querySelector('main');
 const links=[...document.querySelectorAll('.tabs a')];

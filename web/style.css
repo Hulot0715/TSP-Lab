@@ -293,3 +293,78 @@ tr.highlight,.ranking tbody tr:first-child{background:#edf8f4}
  .report table{font-size:10px}
  .report td,.report th{padding:5px}
 }
+.repeatSettings{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:15px}
+.repeatSettings label{font-size:13px;color:#425b65}
+.repeatControls,#quickRepeats{display:flex;gap:5px}
+.repeatControls input{width:65px;flex:1 0 52px;height:34px;margin:0;padding:4px 7px}
+#quickRepeats{flex:3}
+#quickRepeats button{flex:1;font-size:12px;padding:4px 6px;border-radius:7px}
+#quickRepeats button[aria-pressed=true]{color:var(--green);background:#e3f5ef;border-color:#82bbaf;font-weight:650}
+#basic{margin:12px 0}
+.batch{padding:11px 18px 14px}
+.batch>.row{flex-wrap:wrap}
+.batch strong{font-size:13px;font-weight:600}
+#roundPick{padding:4px 6px;max-width:100%;font-size:13px}
+#jump{color:var(--green);font-weight:600}
+.track{background:#e6eeeb;height:5px;margin-top:8px;border-radius:10px;overflow:hidden}
+#overall{height:100%;background:#11947c;width:0;transition:width .2s linear}
+.statistics{padding:18px;scroll-margin-top:96px}
+.statistics>.row,.recordBody>.row{flex-wrap:wrap}
+.statCharts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.statChart{border:1px solid var(--border);border-radius:10px;background:#fbfcfd;padding:14px;min-width:0}
+.statChart h3{font-size:14px;margin:0 0 3px}
+.meanLegend,.meanChart .row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px}
+.meanPlot{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.meanPlot svg{display:block;width:100%;height:164px;min-width:0}
+.meanPlot .yLabels{display:flex;height:164px;flex-direction:column;justify-content:space-between;text-align:right;padding-right:4px}
+.meanPlot .xLabels{display:flex;grid-column:2;justify-content:space-between}
+.meanChart small:last-child{text-align:center;min-height:0;margin-top:4px}
+.statChart>small{display:block;min-height:34px}
+.statLine{display:grid;grid-template-columns:34px minmax(0,1fr) 72px;align-items:center;gap:6px;height:36px;font-size:12px}
+.statLine b{color:var(--accent)}
+.statLine strong{text-align:right;font-size:13px}
+.statTicks{display:flex;justify-content:space-between;margin:5px 78px 0 40px;color:var(--muted);font-size:11px}
+.statScale{position:relative;height:100%;background:linear-gradient(transparent 49%,#dce5e5 49% 52%,transparent 52%)}
+.statScale>*{position:absolute;top:50%;background:var(--accent)}
+.observation,.meanDot{width:7px;height:7px;opacity:.32;border-radius:50%;transform:translate(-50%,-50%)}
+.meanDot{width:12px;height:12px;opacity:1;border:2px solid white}
+.spread{height:2px;transform:translateY(-50%)}
+.spread:before,.spread:after{content:"";position:absolute;background:inherit;width:2px;top:-4px;height:10px}
+.spread:after{right:0}
+.timeBar{height:10px;border-radius:0 5px 5px 0;transform:translateY(-50%)}
+.statistics .scroll,.recordBody .scroll{margin:12px 0}
+.statistics summary,.recordBody summary{margin:12px 0 0;cursor:pointer;color:var(--green);font-size:13px;font-weight:600}
+.statistics td:nth-child(3){white-space:normal;min-width:110px;max-width:240px;text-align:left}
+.statistics .scroll td,.statistics .scroll th{padding:10px 8px}
+@media(max-width:1150px){.statCharts{grid-template-columns:1fr}.statChart>small{min-height:20px}}
+@media(max-width:740px){
+ .repeatSettings{margin-bottom:9px}.batch{padding:7px 10px}.statistics{padding:12px;scroll-margin-top:225px}
+ .statChart{padding:10px}.statLine strong{font-size:12px}
+ .batch strong,#roundPick{font-size:12px}
+ .batch .row{gap:2px 8px}
+ .progress{grid-row:auto}
+ .results{display:flex;flex-direction:column}
+ .batch{order:-2}.progress{order:-1}
+ .statTicks{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){#overall{transition:none}}
+/* Stationary city marks and a subtle glint travelling on the actual closed path. */
+.map{background:#f9fbfc;border-color:#dfe7ea;transition:background .28s,border-color .28s}
+.map svg{background-image:radial-gradient(#d8e4e8 .7px,transparent .8px);background-size:17px 17px}
+.map .road{opacity:.9}
+.map .tracer{opacity:0;pointer-events:none}
+.map .value strong{font-family:"Segoe UI",Arial,sans-serif;font-weight:650}
+.map:has(small:not([hidden])){background:linear-gradient(146deg,color-mix(in srgb,var(--accent) 8%,white),white);border-color:color-mix(in srgb,var(--accent) 68%,white)}
+.chart svg{overflow:visible}
+@media(prefers-reduced-motion:no-preference){
+  .moving .tracer{opacity:.86;animation:travel 4.8s linear infinite}
+  #status[data-phase=running]::before{animation:breathe 1.6s ease-in-out infinite}
+  .statChart .timeBar{transform-origin:left;animation:extend .32s ease-out}
+}
+@keyframes travel{to{stroke-dashoffset:-1000}}
+@keyframes breathe{50%{box-shadow:0 0 0 4px #11816420}}
+@keyframes extend{from{transform:translateY(-50%) scaleX(0)}}
+@media(max-width:740px){
+  .compact .batch{padding:6px 10px}
+  .compact .track{margin-top:3px}
+}

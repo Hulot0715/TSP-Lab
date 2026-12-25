@@ -1,7 +1,10 @@
 import {schema} from './engine.mjs?v=3';
 import {setupCompare,seriesFor} from './compare.mjs?v=3';
-import {download,standings,storeRun} from './records.mjs?v=3';
+import {download,standings,storeRun} from './records.mjs?v=4';
+import {packRound,unpackRound,seedFor,summaryView} from './repeats.mjs?v=4';
 
+
+import {routePainter,createChart} from './motion.mjs?v=4';
 
 const fmt=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=x=>x.toLocaleString('en-US');
@@ -41,6 +44,14 @@ export function createLab(root,compare){
   root.append(document.getElementById('lab-template').content.cloneNode(true));
   root.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
   $('basic').innerHTML=fields(common);
+  for(const count of [1,5,10,30]){
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=count+' 轮';
+    button.value=count;
+    button.onclick=()=>{$('repeats').value=count;previewSoon()};
+    $('quickRepeats').append(button);
+  }
   if(compare)root.querySelector('h1').textContent='同算法参数对比';
   const groups=compare?setupCompare({$,fields,values,icon,expand,preview:previewSoon}):null;
   if(!compare)for(const [id,s] of Object.entries(schema)){
@@ -68,6 +79,8 @@ export function createLab(root,compare){
   }
   function readConfig(){
     const params=values(common);
+    params.repeats=$('repeats').valueAsNumber;
+    if(!$('repeats').validity.valid)throw Error('重复次数应为 1 到 100 之间的整数');
     if(compare)return {...params,...groups.read()};
     const algorithms={};
     for(const id of ids){
@@ -90,9 +103,13 @@ export function createLab(root,compare){
   };
   let worker,timer,phase,config,names=[],points=[],history=[],cursor=0;
   let currentMode=false,steps=[],busy=false;
+  let rounds=[],roundIndex=0,latest=[],lastIndex=0;
   const at=()=>history[cursor];
   let series=schema;
   const workspace=root.querySelector('.workspace');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const chart=createChart($);
+  const painters={};
   const mobile=matchMedia('(max-width:740px)');
 
   function compact(enabled){
@@ -107,6 +124,7 @@ export function createLab(root,compare){
     const [status,action,hint]=phases[state];
     $('status').textContent=status;
     $('status').dataset.phase=state;
+    $('maps').classList.toggle('moving',state==='running');
     $('run').innerHTML=icon(state==='running'?'pause':'play')+action;
     $('run').disabled=state==='error';
     $('hint').textContent=hint;
@@ -132,6 +150,12 @@ export function createLab(root,compare){
   function prepare(){
     shutdown();
     history=[];points=[];cursor=0;
+    rounds=[];roundIndex=lastIndex=0;latest=history;
+    $('stats').hidden=$('batch').hidden=$('roundPick').hidden=true;
+    $('roundPick').replaceChildren();
+    $('jump').disabled=true;
+    $('seedRange').textContent='';
+    for(const button of $('quickRepeats').children)button.setAttribute('aria-pressed',button.value===$('repeats').value);
     $('error').hidden=true;
     $('maps').replaceChildren();
     $('ranking').hidden=true;
@@ -144,6 +168,10 @@ export function createLab(root,compare){
     $('timeline').style.cssText='--pos:0%;--end:0%';
     setPhase('loading');
     try{config=readConfig()}catch(e){fail(e.message);return false}
+    const lastSeed=seedFor(config.seed,config.repeats-1);
+    $('seedRange').textContent=config.repeats===1?'固定地图 · 单轮运行':
+      '固定地图 · 种子 '+config.seed+(lastSeed<config.seed?' ↻ ':' – ')+lastSeed;
+    $('batch').hidden=config.repeats===1;
     series=seriesFor(config);
     names=Object.keys(config.algorithms);
     $('plots').dataset.count=names.length;
@@ -198,13 +226,23 @@ export function createLab(root,compare){
     active.onmessage=({data})=>{
       if(worker!==active)return;
       busy=false;
-      if(data.points)buildMaps(data.points);
+      if(data.points){
+        if(!points.length)buildMaps(data.points);
+        roundIndex=rounds.length;
+        history=[];cursor=0;
+      }
       history.push(...data.frames);
+      latest=history;lastIndex=roundIndex;
       if(phase!=='paused')cursor=history.length-1;
-      if(!steps.length){
+      if(!steps.length&&!preview){
+        rounds.push(packRound(history,seedFor(config.seed,roundIndex)));
+        updateStats();
+      }
+      if(preview||rounds.length===config.repeats){
         shutdown();
+        cursor=history.length-1;
         setPhase(preview?'preview':'done');
-        if(!preview)save();
+        if(!preview){enableReplay();save()}
       }else if(phase==='paused')setPhase('paused');
       render();
       schedule();
@@ -216,10 +254,19 @@ export function createLab(root,compare){
     clearTimeout(timer);
     if(phase!=='running'||busy||!worker)return;
     const delay=Number($('speed').value);
+    const nextRound=!steps.length;
     timer=setTimeout(()=>{
       busy=true;
-      worker.postMessage({targets:steps.splice(0,delay?1:4)});
-    },delay);
+      const request={};
+      if(nextRound){
+        steps=checkpoints(config.budget);
+        request.config={...config,seed:seedFor(config.seed,rounds.length)};
+      }
+      // Batch samples for repeats; the worker still records every checkpoint.
+      const batch=!delay?12:config.repeats>1?(rounds.length===0?3:15):steps[0]<=200?3:1;
+      request.targets=steps.splice(0,batch);
+      worker.postMessage(request);
+    },nextRound&&delay?delay*3:delay);
   }
   function previewSoon(){
     if(prepare())timer=setTimeout(()=>launch(true),220);
@@ -252,7 +299,7 @@ export function createLab(root,compare){
     shutdown();
     if(!history.length){launch(true);return}
     cursor=history.length-1;
-    setPhase('stopped');render();save();
+    setPhase('stopped');enableReplay();render();save();
   };
   $('timeline').oninput=()=>{
     const target=Number($('timeline').value);
@@ -264,13 +311,36 @@ export function createLab(root,compare){
     render();
   };
   $('help').onclick=()=>document.getElementById('guide').showModal();
-  function snapshot(){return {config,points,frames:history,phase}}
+  function snapshot(){return {config,points,frames:latest,rounds,phase}}
+  function updateStats(){
+    $('stats').hidden=false;
+    $('jump').disabled=false;
+    const open=$('stats').querySelector('details')?.open;
+    const scroll=$('stats').querySelector('.scroll')?.scrollLeft||0;
+    $('stats').innerHTML=summaryView(config,rounds);
+    if(open)$('stats').querySelector('details').open=true;
+    if(scroll)$('stats').querySelector('.scroll').scrollLeft=scroll;
+  }
+  function enableReplay(){
+    const options=Array.from({length:lastIndex+1},(_,i)=>
+      new Option('第 '+(i+1)+' 轮 · 种子 '+seedFor(config.seed,i)+(i>=rounds.length?'（未完成）':''),i));
+    $('roundPick').replaceChildren(...options);
+    $('roundPick').value=roundIndex;
+    $('roundPick').hidden=options.length<2;
+  }
+  $('roundPick').onchange=()=>{
+    roundIndex=Number($('roundPick').value);
+    history=roundIndex===lastIndex?latest:unpackRound(rounds[roundIndex]);
+    cursor=history.length-1;
+    render();
+  };
+  $('jump').onclick=()=>$('stats').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   function save(){
     const saved=history;
     storeRun(snapshot()).then(()=>{
-      if(history===saved)$('saveNote').textContent='已保存至本机实验历史';
+      if(latest===saved)$('saveNote').textContent='已保存至本机实验历史';
     }).catch(()=>{
-      if(history===saved)$('saveNote').textContent='本机存储不可用，请手动导出本次结果。';
+      if(latest===saved)$('saveNote').textContent='本机存储不可用，请手动导出本次结果。';
     });
   }
   $('export').onclick=()=>download(snapshot());
@@ -280,20 +350,25 @@ export function createLab(root,compare){
   $('zoom').onchange=renderChart;
 
   // The map is shared. Only the route polygon and distance change between frames.
-  let coordinates=[];
   function buildMaps(cities){
     points=cities;
-    coordinates=points.map(([x,y])=>x+','+(1000-y));
-    const radius=points.length>80?9:13;
+    const coordinates=points.map(([x,y])=>x+','+(1000-y));
+    const radius=points.length>80?10:points.length<25?16:13;
     const nodes=points.map(([x,y],i)=>
       `<circle cx="${x}" cy="${1000-y}" r="${radius}" stroke="white" stroke-width="3">
         <title>城市 ${i} · (${x.toFixed(1)}, ${y.toFixed(1)})</title></circle>`).join('');
     const labels=points.map(([x,y],i)=>
       `<text x="${x}" y="${1000-y-16}">${i}</text>`).join('');
     for(const id of names){
-      $('route'+id).innerHTML=`<polygon fill="none" stroke="var(--accent)" stroke-width="7" stroke-linejoin="round"/>
-        <g fill="var(--accent)">${nodes}</g><g class="numbers" text-anchor="middle" font-size="42" font-weight="600"
+      $('route'+id).innerHTML=`<g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+        <path class="retired" opacity="0" stroke-width="6" stroke-dasharray="13 12"/>
+        <polygon class="road" stroke-width="${points.length>80?5.2:7.5}"/>
+        <path class="fresh" opacity="0"/>
+        <path class="tracer" pathLength="1000" stroke="#fff" stroke-width="4" stroke-dasharray="18 982"/>
+        <circle cx="${points[0][0]}" cy="${1000-points[0][1]}" r="${radius+10}" stroke-width="4" opacity=".55"/>
+        </g><g fill="var(--accent)">${nodes}</g><g class="numbers" text-anchor="middle" font-size="42" font-weight="600"
          stroke="white" stroke-width="8" paint-order="stroke" fill="#153239">${labels}</g>`;
+      painters[id]=routePainter($('route'+id),coordinates);
     }
     toggleNumbers();
   }
@@ -312,59 +387,15 @@ export function createLab(root,compare){
       $('score'+id).textContent=fmt(r[key]);
       $('best'+id).textContent=fmt(r.best);
       $('lead'+id).hidden=names.length===1||r[key]>shortest+1e-8;
-      $('route'+id).querySelector('polygon').setAttribute('points',tour.map(i=>coordinates[i]).join(' '));
+      painters[id](tour,phase==='running'&&!reduced.matches&&$('speed').value!=='0');
     }
   }
 
-  let chartBounds;
   function renderChart(){
     if(!at())return;
-    const w=$('chartArea').clientWidth,h=$('chartArea').clientHeight;
-    if(!w||!h)return;
-    const frames=history.slice(0,cursor+1);
-    const start=$('zoom').checked?frames.findIndex(frame=>frame.used>=at().used/2):0;
-    const first=frames[start],last=at();
-    const low=Math.min(...names.map(n=>last.results[n].best));
-    const high=Math.max(...names.map(n=>first.results[n].best));
-    const pad=Math.max((high-low)*0.07,low*0.001,1);
-    const bottom=Math.max(0,low-pad),top=high+pad;
-    const left=51,right=w-12,height=h-43;
-    const min=$('zoom').checked?first.used:0,max=Math.max(min+1,last.used);
-    const X=v=>left+(right-left)*(v-min)/(max-min);
-    const Y=v=>14+height*(top-v)/(top-bottom);
-    let svg='<g font-size="11" fill="#617581">';
-    for(let i=0;i<=5;i++){
-      const v=bottom+(top-bottom)*i/5,y=Y(v);
-      svg+=`<path d="M${left} ${y}H${right}" stroke="#e2e9eb" stroke-dasharray="4 3"/><text x="${left-7}" y="${y+4}" text-anchor="end">${num(Math.round(v))}</text>`;
-    }
-    const ticks=Math.min(w<360?3:4,max-min);
-    for(let i=0;i<=ticks;i++){
-      const v=Math.round(min+(max-min)*i/ticks);
-      svg+=`<text x="${X(v)}" y="${h-6}" text-anchor="${i===ticks?'end':'middle'}">${num(v)}</text>`;
-    }
-    svg+='</g>';
-    for(const name of names){
-      const points=frames.slice(start).map(f=>X(f.used)+','+Y(f.results[name].best)).join(' ');
-      const color=series[name].color;
-      svg+=`<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/><circle cx="${X(last.used)}" cy="${Y(last.results[name].best)}" r="3.6" fill="${color}"/>`;
-    }
-    $('chart').innerHTML=svg;
-    chartBounds={start,min,max,left,right};
-    $('tip').hidden=true;
+    const duration=phase==='running'&&!reduced.matches?Number($('speed').value):0;
+    chart(history,cursor,names,series,phase==='preview'?200:config.budget,duration);
   }
-  $('chart').onpointermove=e=>{
-    if(!at()||!chartBounds)return;
-    const {start,min,max,left,right}=chartBounds;
-    const x=e.clientX-$('chart').getBoundingClientRect().left;
-    const target=min+(x-left)/(right-left)*(max-min);
-    const nearest=history.slice(start,cursor+1).reduce((a,b)=>Math.abs(a.used-target)<Math.abs(b.used-target)?a:b);
-    const tip=$('tip');
-    tip.innerHTML='评估 '+num(nearest.used)+names.map(n=>`<div><span class="dot" style="--accent:${series[n].color}"></span>${n}　${fmt(nearest.results[n].best)}</div>`).join('');
-    tip.hidden=false;
-    tip.style.top='4px';
-    tip.style.left=Math.max(0,Math.min(right-tip.offsetWidth,x+10))+'px';
-  };
-  $('chart').onpointerleave=()=>$('tip').hidden=true;
   new ResizeObserver(renderChart).observe($('chartArea'));
 
   function render(){
@@ -372,6 +403,16 @@ export function createLab(root,compare){
     const {used}=at();
     const limit=history.at(-1).used;
     const percent=used/config.budget*100;
+    if(config.repeats>1){
+      const preview=phase==='preview';
+      const overall=preview?0:(lastIndex+latest.at(-1).used/config.budget)/config.repeats;
+      $('overall').style.width=overall*100+'%';
+      $('overall').style.transitionDuration=phase==='running'&&!reduced.matches?'.12s':'0s';
+      $('roundInfo').textContent=preview?'计划 '+config.repeats+' 轮 · 预览首轮':
+        $('roundPick').hidden?'第 '+(roundIndex+1)+' / '+config.repeats+' 轮 · 搜索种子 '+seedFor(config.seed,roundIndex):
+        '已完成 '+rounds.length+' / '+config.repeats+' 轮';
+      if(phase==='running')$('hint').textContent='总进度 '+(overall*100).toFixed(1)+'% · 已完成 '+rounds.length+' 轮';
+    }
     $('counter').textContent='评估 '+num(used)+' / '+num(config.budget);
     $('percent').textContent=percent.toFixed(1)+'%';
     $('timeline').max=config.budget;
@@ -381,7 +422,7 @@ export function createLab(root,compare){
     renderRoute();renderChart();
     $('ranking').hidden=false;
     const scroll=$('ranking').querySelector('.scroll')?.scrollLeft||0;
-    $('ranking').innerHTML=standings(config,history[0],at(),!compare);
+    $('ranking').innerHTML=standings(config,history[0],at(),!compare,roundIndex+1);
     if(scroll)$('ranking').querySelector('.scroll').scrollLeft=scroll;
   }
   function restore(saved){
@@ -391,6 +432,7 @@ export function createLab(root,compare){
     $('config').reset();
     $('speed').value='55';
     for(const k of Object.keys(common))$(k).value=c[k];
+    $('repeats').value=c.repeats??1;
     if(compare)groups.reset(c);
     else for(const id of ids){
       $(id).checked=!!c.algorithms[id];
@@ -401,9 +443,13 @@ export function createLab(root,compare){
     $('numbers').checked=$('zoom').checked=false;
     if(!prepare())return;
     buildMaps(saved.points);
-    history=saved.frames;
+    history=latest=saved.frames;
+    rounds=saved.rounds??(saved.phase==='done'?[packRound(history,c.seed)]:[]);
+    roundIndex=lastIndex=rounds.length-(history.at(-1).used===config.budget?1:0);
     cursor=history.length-1;
     setPhase(saved.phase);
+    if(rounds.length)updateStats();
+    enableReplay();
     $('saveNote').textContent='已恢复本机记录，可拖动进度条回看或重新运行。';
     render();
   }

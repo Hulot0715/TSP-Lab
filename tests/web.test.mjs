@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {cities,experiment,schema} from '../web/engine.mjs';
 import {readFileSync} from 'node:fs';
 import {presets,groupsFor,differences} from '../web/compare.mjs';
-import {ranking} from '../web/records.mjs';
+import {ranking,exportData} from '../web/records.mjs';
+import {packRound,unpackRound,seedFor,summarize,averageTrace} from '../web/repeats.mjs';
+import {roads} from '../web/motion.mjs';
 
 const defaults=Object.fromEntries(Object.entries(schema).map(([id,s])=>[
   id,Object.fromEntries(Object.entries(s.fields).map(([key,field])=>[key,field[1]]))
@@ -116,4 +118,64 @@ test('Ranking uses best distance, assigning equal ranks to ties',()=>{
   assert.deepEqual(rows.map(r=>r.rank),[1,2,2,4]);
   assert.deepEqual(rows.map(r=>r.id),['3','1','2','0']);
   assert.equal(rows[0].gain,75);
+});
+
+test('Round seeds wrap without repeating, maps and paired runs stay aligned',()=>{
+  const start=4294967294;
+  const seeds=Array.from({length:100},(_,i)=>seedFor(start,i));
+  assert.deepEqual(seeds.slice(0,4),[4294967294,4294967295,0,1]);
+  assert.equal(new Set(seeds).size,100);
+  for(const seed of seeds.slice(0,4)){
+    const run=experiment({...params,seed,solver:'GA',algorithms:{A:defaults.GA,B:defaults.GA}});
+    assert.deepEqual(run.points,cities(params.n,params.citySeed));
+    const {results}=run.advance(500);
+    assert.deepEqual(results.A,results.B);
+  }
+});
+
+test('Packed checkpoints preserve every tour and score at the largest city count',()=>{
+  const run=experiment({...params,n:150});
+  const frames=[1,5,87,200,503].map(k=>run.advance(k));
+  const packed=packRound(frames,params.seed);
+  assert.deepEqual(unpackRound(structuredClone(packed)),frames);
+});
+
+test('Aggregate ranks use mean, not best; SD uses n-1, and ties share a rank',()=>{
+  const rounds=[10,20,30].map((best,i)=>({seed:42+i,results:{
+    A:{best,elapsed:i+1},B:{best:15,elapsed:4},C:{best:15,elapsed:2}
+  }}));
+  assert.deepEqual(summarize([]),[]);
+  assert.equal(summarize(rounds.slice(0,1))[0].std,null);
+  const rows=summarize(rounds);
+  assert.deepEqual(rows.map(r=>r.rank),[1,1,3]);
+  assert.equal(rows[0].std,0);
+  assert.deepEqual(rows[2],{id:'A',count:3,best:10,bestSeed:42,mean:20,std:10,
+    meanMs:2,totalMs:6,rank:3});
+});
+
+test('Partial experiments never enter exported statistics or mean convergence',()=>{
+  const config={...params,repeats:3,budget:501};
+  const search=seed=>{
+    const run=experiment({...config,seed});
+    return [1,21,501].map(n=>run.advance(n));
+  };
+  const rounds=[42,43].map(seed=>packRound(search(seed),seed));
+  const frames=search(44).slice(0,2);
+  const data=exportData({config,points:cities(config.n,config.citySeed),frames,rounds,phase:'stopped'});
+  assert.equal(data.completed,2);
+  assert.equal(data.evaluations,21);
+  assert.deepEqual(data.rounds.map(r=>r.seed),[42,43]);
+  assert.equal(data.summary[0].count,2);
+  for(const row of data.summary){
+    assert.equal(averageTrace(rounds).at(-1)[row.id],row.mean);
+    assert.equal(data.averageTrace[1][row.id],(search(42)[1].results[row.id].best+
+      search(43)[1].results[row.id].best)/2);
+  }
+});
+
+test('Route animation recognizes rotations and reversed edges, including closure',()=>{
+  const cycle=roads([0,1,2,3]);
+  assert.equal(cycle.size,4);
+  assert.deepEqual(cycle,roads([2,1,0,3]));
+  assert.notDeepEqual(cycle,roads([0,2,1,3]));
 });

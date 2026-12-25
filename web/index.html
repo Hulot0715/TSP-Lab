@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TSP Lab · 实时路线优化实验</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2308755e'/%3E%3Cpath d='M8 21L13 8L24 13L21 24Z' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3">
-<script type="module" src="app.mjs?v=3"></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script type="module" src="app.mjs?v=4"></script>
 </head>
 <body>
 <header><nav>
@@ -26,6 +26,14 @@
         <fieldset id="fields">
           <div class="row"><h2><i data-icon="sliders"></i>实验设置</h2><button type="button" id="defaults" class="link"><i data-icon="reset"></i>恢复默认</button></div>
           <div id="basic" class="inputs"></div>
+          <div class="repeatSettings">
+            <label for="repeats">重复次数</label>
+            <div class="repeatControls">
+              <input type="number" id="repeats" min="1" max="100" step="1" value="1" required title="1–100 轮">
+              <div id="quickRepeats"></div>
+            </div>
+            <small id="seedRange"></small>
+          </div>
           <div class="row sectionTitle"><h2>选择算法</h2><small>展开调整参数</small></div>
           <div id="algorithms"></div>
         </fieldset>
@@ -38,6 +46,13 @@
       </form>
     </aside>
     <div class="results" id="results">
+      <section class="panel batch" id="batch" hidden>
+        <div class="row"><strong id="roundInfo"></strong>
+          <select aria-label="回看轮次" id="roundPick" hidden></select>
+          <button class="link" type="button" id="jump" disabled>查看统计 ↓</button>
+        </div>
+        <div class="track"><div id="overall"></div></div>
+      </section>
       <div class="plots" id="plots">
         <section class="panel plot routes">
           <div class="row plotHead">
@@ -69,6 +84,7 @@
         <input type="range" id="timeline" min="0" max="1" value="0" disabled aria-label="回看已计算的路线">
         <div class="row"><small id="hint"></small><span id="percent"></span></div>
       </section>
+      <section class="panel statistics" id="stats" hidden></section>
       <section class="panel ranking" id="ranking" hidden></section>
       <small id="saveNote" role="status"></small>
     </div>
@@ -86,7 +102,10 @@
   <p>每种选中的算法各有一张路线图，所有图使用相同坐标和评估进度。「最优」显示各自截至该时刻的最短路线，「当前」显示最新评估的路线，SA 显示接受或拒绝提案后的状态。「最短」标记比较当前显示的路线，折线始终记录历史最优距离。暂停、停止或完成后，拖动进度条同步回看所有路线与曲线。</p>
   <h3>4　参数对比与实验历史</h3>
   <p>在参数对比中选择算法和对照变量，点击「生成三组」。以第一组为基础，只改变指定变量。展开各组可单独编辑，绿色字段表示组间取值不同。复制组后若参数完全相同，两条曲线会重合。</p>
-  <p>切换栏目自动暂停运行中的实验。完成或主动停止后，结果会保存在本机浏览器，可在实验历史中恢复、回看或导出。恢复会替换对应模式的设置和结果。每次网页实验运行一轮，搜索随机数流与 Python 版有差异。重复实验统计见基准报告。</p>
+  <p>切换栏目自动暂停运行中的实验。完成或主动停止后，结果会保存在本机浏览器，可在实验历史中恢复、回看或导出。恢复会替换对应模式的设置和结果。</p>
+  <h3>5　重复实验与统计</h3>
+  <p>选择 1–100 轮。每轮使用同一张地图和相同评估预算，各组共用当轮搜索种子，下一轮种子加一。重复实验会加快播放，速度不改变计算结果。</p>
+  <p>按每轮的最终最短距离计算均值和样本标准差，未完成的轮次不参与汇总。轮次下拉框可切换回看，汇总始终使用所有已完成轮次。耗时仅统计搜索计算，受设备和浏览器计时精度影响。网页版与 Python 版使用的搜索随机数流不同。</p>
 </dialog>
 <noscript>请启用 JavaScript 以运行实验。</noscript>
 </body>
