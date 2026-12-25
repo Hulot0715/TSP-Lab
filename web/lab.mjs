@@ -70,14 +70,14 @@ function readConfig(){
 const phases={
   loading:['准备中','准备实验','正在生成城市和初始路线'],
   preview:['预览','开始实验','已试算前 200 次，点击开始查看完整过程'],
-  running:['运行中','暂停实验','点击上方距离卡可切换路线'],
+  running:['运行中','暂停实验','各路线与收敛曲线按评估次数同步更新'],
   paused:['已暂停','继续实验','拖动回看，继续时从最新进度开始'],
   stopped:['已停止','重新运行','可拖动回看，或修改参数重新运行'],
   done:['已完成','重新运行','拖动进度条回看路线与收敛过程'],
   error:['待调整','开始实验','请检查实验设置']
 };
 let worker,timer,phase,config,names=[],points=[],history=[],cursor=0;
-let focus='ACO',currentMode=false,steps=[],busy=false;
+let currentMode=false,steps=[],busy=false;
 const at=()=>history[cursor];
 const workspace=document.querySelector('.workspace');
 const mobile=matchMedia('(max-width:740px)');
@@ -120,29 +120,33 @@ function prepare(){
   shutdown();
   history=[];points=[];cursor=0;
   $('error').hidden=true;
-  $('metrics').replaceChildren();
-  $('route').replaceChildren();
+  $('maps').replaceChildren();
+  $('plots').removeAttribute('data-count');
   $('chart').replaceChildren();
   $('tip').hidden=true;
-  for(const id of ['focus','distance','mapInfo','legend','counter','percent'])$(id).textContent='';
+  for(const id of ['mapInfo','legend','counter','percent'])$(id).textContent='';
   $('timeline').value=0;
   $('timeline').style.cssText='--pos:0%;--end:0%';
   setPhase('loading');
   try{config=readConfig()}catch(e){fail(e.message);return false}
   names=Object.keys(config.algorithms);
-  if(!names.includes(focus)) focus=names[0];
+  $('plots').dataset.count=names.length;
+  $('maps').style.setProperty('--count',names.length);
+  $('mapInfo').textContent=config.n+' 座城市 · 种子 '+config.citySeed;
+  $('best').setAttribute('aria-pressed',!currentMode);
+  $('current').setAttribute('aria-pressed',currentMode);
   for(const id of names){
     const {name,color}=schema[id];
-    const btn=document.createElement('button');
-    btn.className='metric';
-    btn.style.setProperty('--accent',color);
-    btn.title='查看'+name+'的路线';
-    btn.id='card'+id;
-    btn.innerHTML=`<span class="label"><span class="dot"></span><b>${id}</b> ${name}</span>
-      <span class="value"><span id="score${id}">—</span><small id="lead${id}" hidden>最短</small></span>`;
-    btn.onclick=()=>{focus=id;renderRoute()};
-    $('metrics').append(btn);
-    $('legend').insertAdjacentHTML('beforeend',`<span style="--accent:${color}"><span class="dot"></span>${id}</span>`);
+    $('maps').insertAdjacentHTML('beforeend',`
+      <figure class="map" style="--accent:${color}" id="map${id}">
+        <figcaption>
+          <div class="label"><span class="dot"></span><b>${id}</b> ${name}</div>
+          <div class="value"><strong id="score${id}">—</strong><small id="lead${id}" hidden>最短</small></div>
+        </figcaption>
+        <svg id="route${id}" role="img" viewBox="-48 -58 1096 1106" aria-label="${name}闭合路线"></svg>
+      </figure>`);
+    $('legend').insertAdjacentHTML('beforeend',`
+      <span style="--accent:${color}"><span class="dot"></span>${id} <b id="best${id}">—</b></span>`);
   }
   return true;
 }
@@ -164,8 +168,9 @@ function launch(preview){
     if(mobile.matches){
       compact(true);
       workspace.scrollIntoView({block:'start'});
-    }else if($('metrics').getBoundingClientRect().top<0){
-      $('metrics').scrollIntoView({block:'start'});
+    }else if($('results').getBoundingClientRect().top<0 ||
+             $('results').getBoundingClientRect().bottom>innerHeight){
+      $('results').scrollIntoView({block:'start'});
     }
   }
   try {
@@ -176,7 +181,7 @@ function launch(preview){
   active.onmessage=({data})=>{
     if(worker!==active)return;
     busy=false;
-    if(data.points)points=data.points;
+    if(data.points)buildMaps(data.points);
     history.push(...data.frames);
     if(phase!=='paused')cursor=history.length-1;
     if(!steps.length){
@@ -218,7 +223,7 @@ $('shuffle').onclick=()=>{$('citySeed').value=Math.floor(Math.random()*1000000);
 $('defaults').onclick=()=>{
   $('config').reset();
   ids.forEach(id=>expand(id,false));
-  focus='ACO';currentMode=false;
+  currentMode=false;
   $('speed').value='55';
   $('zoom').checked=$('numbers').checked=false;
   launch(true);
@@ -252,26 +257,44 @@ $('export').onclick=()=>{
 };
 $('best').onclick=()=>{currentMode=false;renderRoute()};
 $('current').onclick=()=>{currentMode=true;renderRoute()};
-$('numbers').onchange=renderRoute;
+$('numbers').onchange=toggleNumbers;
 $('zoom').onchange=renderChart;
 
+// The map is shared. Only the route polygon and distance change between frames.
+let coordinates=[];
+function buildMaps(cities){
+  points=cities;
+  coordinates=points.map(([x,y])=>x+','+(1000-y));
+  const radius=points.length>80?9:13;
+  const nodes=points.map(([x,y],i)=>
+    `<circle cx="${x}" cy="${1000-y}" r="${radius}" stroke="white" stroke-width="3">
+      <title>城市 ${i} · (${x.toFixed(1)}, ${y.toFixed(1)})</title></circle>`).join('');
+  const labels=points.map(([x,y],i)=>
+    `<text x="${x}" y="${1000-y-16}">${i}</text>`).join('');
+  for(const id of names){
+    $('route'+id).innerHTML=`<polygon fill="none" stroke="var(--accent)" stroke-width="7" stroke-linejoin="round"/>
+      <g fill="var(--accent)">${nodes}</g><g class="numbers" text-anchor="middle" font-size="42" font-weight="600"
+       stroke="white" stroke-width="8" paint-order="stroke" fill="#153239">${labels}</g>`;
+  }
+  toggleNumbers();
+}
+function toggleNumbers(){
+  $('maps').classList.toggle('numbered',$('numbers').checked);
+}
 function renderRoute(){
   if(!at())return;
-  const result=at().results[focus],color=schema[focus].color;
-  names.forEach(n=>$('card'+n).setAttribute('aria-pressed',n===focus));
+  const results=at().results;
+  const key=currentMode?'distance':'best';
+  const shortest=Math.min(...names.map(id=>results[id][key]));
   $('best').setAttribute('aria-pressed',!currentMode);
   $('current').setAttribute('aria-pressed',currentMode);
-  $('focus').textContent=focus+' · '+schema[focus].name;
-  $('focus').style.color=color;
-  $('distance').textContent='距离 '+fmt(currentMode?result.distance:result.best);
-  $('mapInfo').textContent=points.length+' 座城市 · 种子 '+config.citySeed;
-  const tour=currentMode?result.current:result.route;
-  const coords=points.map(([x,y])=>[x,1000-y]);
-  const line=tour.map(i=>coords[i].join(',')).join(' ');
-  const radius=points.length>80?8:11;
-  $('route').innerHTML=`<polygon points="${line}" fill="none" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>`+
-    coords.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${radius}" fill="${color}" stroke="white" stroke-width="3"><title>城市 ${i} · (${x.toFixed(1)}, ${(1000-y).toFixed(1)})</title></circle>`).join('')+
-    ($('numbers').checked?coords.map(([x,y],i)=>`<text x="${x}" y="${y-14}" text-anchor="middle" font-size="31" font-weight="600" stroke="white" stroke-width="6" paint-order="stroke" fill="#153239">${i}</text>`).join(''):'');
+  for(const id of names){
+    const r=results[id], tour=currentMode?r.current:r.route;
+    $('score'+id).textContent=fmt(r[key]);
+    $('best'+id).textContent=fmt(r.best);
+    $('lead'+id).hidden=names.length===1||r[key]>shortest+1e-8;
+    $('route'+id).querySelector('polygon').setAttribute('points',tour.map(i=>coordinates[i]).join(' '));
+  }
 }
 
 let chartBounds;
@@ -280,7 +303,7 @@ function renderChart(){
   const w=$('chartArea').clientWidth,h=$('chartArea').clientHeight;
   if(!w||!h)return;
   const series=history.slice(0,cursor+1);
-  const start=$('zoom').checked?Math.floor(cursor/2):0;
+  const start=$('zoom').checked?series.findIndex(frame=>frame.used>=at().used/2):0;
   const first=series[start],last=at();
   const low=Math.min(...names.map(n=>last.results[n].best));
   const high=Math.max(...names.map(n=>first.results[n].best));
@@ -327,12 +350,7 @@ new ResizeObserver(renderChart).observe($('chartArea'));
 
 function render(){
   if(!at())return;
-  const {used,results}=at();
-  const min=Math.min(...names.map(n=>results[n].best));
-  for(const n of names){
-    $('score'+n).textContent=fmt(results[n].best);
-    $('lead'+n).hidden=names.length===1||results[n].best>min+1e-8;
-  }
+  const {used}=at();
   const limit=history.at(-1).used;
   const percent=used/config.budget*100;
   $('counter').textContent='评估 '+num(used)+' / '+num(config.budget);

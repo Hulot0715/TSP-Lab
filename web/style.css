@@ -25,7 +25,7 @@ nav{height:66px;gap:44px}
 .actions button{padding:7px 13px;font-size:13px}
 #help,.link{border:0;background:transparent;color:var(--muted)}
 .workspace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start}
-.panel,.metric{background:white;border:1px solid var(--border);border-radius:14px;box-shadow:0 2px 4px #17312d03;min-width:0}
+.panel{background:white;border:1px solid var(--border);border-radius:14px;box-shadow:0 2px 4px #17312d03;min-width:0}
 aside{padding:20px}fieldset{border:0;min-width:0;margin:0;padding:0}
 small,.foot,footer,.link,#hint{color:var(--muted);font-size:12px}.link{padding:4px;gap:4px}.link i svg{width:14px}
 .inputs{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin:20px 0}
@@ -51,25 +51,35 @@ input:invalid{border-color:#be4b38}
 .primary{flex:1;background:var(--green);color:white;border-color:transparent;font-weight:650;font-size:15px}
 .primary:hover:not(:disabled){background:#075d4c}
 #error{color:#a4301f;font-size:13px}
-.results{display:grid;gap:16px;min-width:0}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-.metric{display:block;text-align:left;padding:14px 16px;position:relative;overflow:hidden}
-.metric[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 4%,white)}
-.metric .label,.metric .value,.caption,#legend span{display:flex;align-items:center;gap:7px}
-.metric .label{font-size:13px;color:var(--muted)}
+.results{display:grid;gap:12px;min-width:0}
+.plots{display:grid;gap:12px;min-width:0}
+.plot{padding:14px 18px;min-width:0}
+.plotHead,.plotTools,.plotHead>.row{display:flex;align-items:center;gap:14px}
+.plotHead{justify-content:space-between;flex-wrap:wrap;gap:6px}
+.plotTools{font-size:12px;color:var(--muted);gap:16px}
+.plotTools label{cursor:pointer;gap:5px}.plotTools input[type=checkbox]{height:14px;width:14px}
+.maps{display:grid;grid-template-columns:repeat(var(--count,1),minmax(0,1fr));gap:12px;margin-top:12px}
+.map{margin:0;min-width:0;background:#f8fafb;border:1px solid #e5ebed;border-radius:10px;padding:11px 12px 8px}
+.map .label,.map .value,#legend>span{display:flex;align-items:center;gap:7px}
+.map .label{font-size:13px;color:var(--muted);white-space:nowrap}
+.map b{color:var(--accent)}
 .dot{height:9px;width:9px;background:var(--accent);border-radius:50%;display:inline-block}
-.metric b{color:var(--ink)}.metric .value{margin-top:6px;font-size:clamp(21px,1.85vw,28px);line-height:1.25;font-weight:650;letter-spacing:-.5px}
-.metric .value small{background:#ddf4ea;padding:2px 6px;border-radius:5px;color:#076d58;font-weight:500;font-size:11px;letter-spacing:0}
-.plots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);gap:16px}
-.plot{padding:18px 20px 14px;display:flex;flex-direction:column;gap:10px}
-.plot>.row:first-child{height:30px}.switch{display:flex;background:#f0f4f5;border-radius:7px;padding:3px}
+.map .value{font-size:clamp(19px,1.65vw,25px);line-height:1.4;letter-spacing:-.5px}
+.map .value strong{font-weight:650}
+.map .value small{background:#dcf4ea;padding:2px 5px;border-radius:5px;color:#076d58;font-size:11px;letter-spacing:0}
+.map:has(small:not([hidden])){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 4%,white)}
+.map svg{display:block;width:100%;height:clamp(154px,23vh,245px);margin-top:3px;
+ background-image:radial-gradient(#d7e1e3 .85px,transparent .85px);background-size:14px 14px}
+.maps:not(.numbered) .numbers{display:none}
+.numbers{pointer-events:none}
+.switch{display:flex;background:#f0f4f5;border-radius:7px;padding:3px}
 .switch button{border:0;font-size:12px;background:none;border-radius:5px;padding:4px 10px;color:var(--muted)}
 .switch button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #132b3820;color:var(--ink);font-weight:650}
-.caption{height:22px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-#legend{gap:15px}#legend span{font-weight:600;font-size:12px}
-.map,.chart{position:relative;height:clamp(260px,min(27vw,38vh),410px);min-height:0}
-.map{background:#f8fafb;border-radius:9px;border:1px solid #edf1f1;background-image:radial-gradient(#d7e1e3 .9px,transparent .9px);background-size:16px 16px}
-.map svg,.chart svg{display:block;width:100%;height:100%}
+#legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px;margin:8px 0 0;font-size:12px;color:var(--muted)}
+#legend b{color:var(--ink);font-weight:600}
+.chart{position:relative;height:clamp(150px,20vh,234px);min-width:0}
+.chart svg{display:block;width:100%;height:100%}
+.axis{display:block;text-align:center;margin-top:2px}
 #tip{position:absolute;background:#132e36ed;color:white;padding:8px 12px;border-radius:8px;font-size:12px;pointer-events:none;white-space:nowrap}
 #tip div{display:flex;align-items:center;gap:6px;margin-top:3px}
 .foot input[type=checkbox]{height:14px;width:14px}.foot label{cursor:pointer;gap:5px}
@@ -84,14 +94,38 @@ input:invalid{border-color:#be4b38}
 footer{display:flex;justify-content:space-between;padding:16px 0 22px}
 dialog{color:var(--ink);border:0;border-radius:16px;padding:24px;width:min(560px,94vw);line-height:1.75}dialog::backdrop{background:#142f3b65}dialog p{color:#405760}
 [hidden]{display:none!important}
+@media(min-width:981px){
+.plots[data-count="1"]{grid-template-columns:1fr 1.15fr}
+.plots[data-count="1"] .plot{display:flex;flex-direction:column}
+.plots[data-count="1"] .chart{flex:1}
+.plots[data-count="1"] .map svg{height:clamp(270px,39vh,410px)}
+.plots[data-count="1"] #mapInfo{display:none}
+.plots[data-count="2"] .map svg{height:clamp(185px,26vh,285px)}
+}
 @media(max-width:1140px){
 .workspace{grid-template-columns:266px minmax(0,1fr);gap:12px}
-aside{padding:15px}.metric{padding:12px 10px}.metrics{gap:8px}.metric .label{font-size:12px}
-.plot{padding:14px}.plots,.results{gap:12px}.metric .value small{display:none}
+aside{padding:15px}.plot{padding:12px}.maps{gap:8px}.map{padding:9px}
+.map .label{font-size:12px}.map .value{font-size:18px;gap:4px}
+}
+@media(min-width:981px) and (max-height:900px){
+nav{height:56px}.heading{margin:13px 0}
+.plot{padding:10px 14px}.maps{margin-top:8px}
+.map{padding:7px 9px}.map .value{font-size:20px}
+.progress{padding:10px 16px}.results,.plots{gap:10px}
+#legend{margin-top:4px}
+}
+@media(min-width:981px) and (max-height:800px){
+.chart{height:148px}.map svg{height:165px}
+.plots[data-count="2"] .map svg{height:180px}
+.axis{display:none}.heading{margin:9px 0}
+.progress{padding:8px 14px}
 }
 @media(max-width:980px){
-.plots{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}
-.map,.chart{height:340px}.metric:only-child{grid-column:1/-1}
+.maps{grid-template-columns:repeat(min(var(--count,1),2),minmax(0,1fr))}
+.plots[data-count="3"] .map:last-child{grid-column:1/-1;width:calc(50% - 4px);justify-self:center}
+.map svg{height:clamp(142px,21vh,205px)}
+.plots[data-count="1"] .map svg{height:280px}
+.plotHead>.row{gap:9px}#legend{gap:4px 12px}
 }
 @media(max-width:740px){
 .workspace.compact aside{position:sticky;top:0;z-index:3;padding:8px}
@@ -109,8 +143,31 @@ h1{font-size:19px}.heading{margin:14px 0;gap:5px;flex-wrap:wrap}
 .method label:has(input[type=checkbox]){gap:4px;font-size:12px}
 .method b{font-size:11px;min-width:auto}.method button{padding:6px 3px}
 .method:has([aria-expanded=true]){grid-column:1/-1}
-.controls{margin-top:12px}.map,.chart{height:min(83vw,370px)}.metric{padding:10px 14px}
-.progress{grid-row:2;padding:12px;position:sticky;top:0;z-index:2}
-#hint{font-size:11px}#counter{font-size:12px}.indicator{gap:6px}.foot,footer{font-size:11px}
+.controls{margin-top:12px}
+.map svg{height:clamp(120px,34vw,195px)}
+.chart{height:175px}
+.plotHead h2{font-size:14px}
+.plotHead #mapInfo{display:none}
+.plotTools{gap:9px}.results,.plots{gap:8px}
+.maps{margin-top:8px}.plot{padding:10px}
+.map .label{gap:5px}.map .value{font-size:17px}
+#legend{display:grid;grid-template-columns:1fr 1fr;font-size:11px}
+#legend>span{gap:5px}
+.switch button{padding:3px 7px}
+.progress{grid-row:1;padding:12px;position:sticky;top:0;z-index:2}
+#hint{font-size:11px}#counter{font-size:12px}.indicator{gap:6px}footer{font-size:11px}
+.compact .map svg{height:clamp(108px,min(34vw,15vh),180px)}
+.compact .chart{height:clamp(124px,17vh,190px)}
+.compact .progress{padding:7px 10px}
+.compact .plot{padding:8px}
+.compact .map{padding:5px 7px}
+.compact .map .label{font-size:11px}
+.compact .axis{display:none}
+}
+@media(max-width:365px){
+.map .value{font-size:15px;letter-spacing:-.4px}
+.map .value small{font-size:10px;padding:1px 3px}
+.map{padding:5px}.map .label{font-size:11px}
+.plotHead h2 i{display:none}
 }
 @media(max-width:390px){.actions i{display:none}.method b{display:none}.github{display:none}.tabs{margin-left:auto}.speed{font-size:0}}

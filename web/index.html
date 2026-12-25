@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TSP Lab · 实时路线优化实验</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2308755e'/%3E%3Cpath d='M8 21L13 8L24 13L21 24Z' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="lab.mjs"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="lab.mjs?v=2"></script>
 </head>
 <body>
 <header><nav>
@@ -36,25 +36,29 @@
         </div>
       </form>
     </aside>
-    <div class="results">
-      <section class="metrics" id="metrics" aria-label="各算法最优距离，点击切换路线"></section>
-      <div class="plots">
-        <section class="panel plot">
-          <div class="row"><h2><i data-icon="nodes"></i>路线演化</h2>
-            <div class="switch"><button aria-pressed="true" id="best">最优</button><button aria-pressed="false" id="current">当前</button></div>
+    <div class="results" id="results">
+      <div class="plots" id="plots">
+        <section class="panel plot routes">
+          <div class="row plotHead">
+            <div class="row"><h2><i data-icon="nodes"></i>路线演化</h2><small id="mapInfo"></small></div>
+            <div class="plotTools">
+              <label><input type="checkbox" id="numbers">城市编号</label>
+              <div class="switch" role="group" aria-label="所有算法的路线模式"><button aria-pressed="true" id="best">最优</button><button aria-pressed="false" id="current">当前</button></div>
+            </div>
           </div>
-          <div class="row caption"><strong id="focus"></strong><span id="distance"></span></div>
-          <div class="map"><svg id="route" role="img" viewBox="-43 -43 1086 1086" aria-label="闭合路线与城市坐标"></svg></div>
-          <div class="foot"><span id="mapInfo"></span><label><input type="checkbox" id="numbers">城市编号</label></div>
+          <div class="maps" id="maps" role="group" aria-label="各算法同步路线"></div>
         </section>
-        <section class="panel plot">
-          <div class="row"><h2><i data-icon="chart"></i>收敛过程</h2><small>历史最短距离</small></div>
-          <div id="legend" class="caption"></div>
+        <section class="panel plot convergence">
+          <div class="row plotHead">
+            <div class="row"><h2><i data-icon="chart"></i>收敛过程</h2><small>历史最短距离</small></div>
+            <div class="plotTools"><label><input type="checkbox" id="zoom">放大后半段</label></div>
+          </div>
+          <div id="legend"></div>
           <div class="chart" id="chartArea">
             <svg id="chart" role="img" aria-label="距离随评估次数变化"></svg>
             <div id="tip" hidden></div>
           </div>
-          <div class="foot"><span>横轴 · 评估次数</span><label><input type="checkbox" id="zoom">放大后半段</label></div>
+          <small class="axis">评估次数</small>
         </section>
       </div>
       <section class="panel progress">
@@ -76,7 +80,7 @@
   <p>每种算法都使用相同的路线评估次数，包含初始化。预览会先计算前 200 次，开始后从第 1 次演示完整过程。调整速度只改变展示节奏。暂停后可继续，停止后可修改参数。</p>
   <p>SA 的初温等于平均距离乘初温倍数，每轮结束乘降温系数。GA 每代保留两个精英。ACO 的 α 和 β 控制信息素与短边的影响。PSO 用交换序列更新排列，学习上限控制向个体或群体最佳靠拢的程度。</p>
   <h3>3　比较与回看</h3>
-  <p>点击距离卡切换路线。「最优」显示截至该时刻最短的闭合路线，「当前」显示当次评估的路线，SA 显示接受或拒绝提案后的状态。折线记录各采样点的历史最优距离。暂停、停止或完成后，拖动进度条回看。导出包含设置、坐标、最优路线和收敛记录的 JSON。</p>
+  <p>每种选中的算法各有一张路线图，所有图使用相同坐标和评估进度。「最优」显示各自截至该时刻的最短路线，「当前」显示最新评估的路线，SA 显示接受或拒绝提案后的状态。「最短」标记比较当前显示的路线，折线始终记录历史最优距离。暂停、停止或完成后，拖动进度条同步回看所有路线与曲线。</p>
   <p>网页每次运行一轮。相同参数可在本页复现，城市坐标与 Python 版一致。搜索随机数流和实现不同，结果可能有差异。多次运行统计见基准报告。</p>
 </dialog>
 <noscript>请启用 JavaScript 以运行实验。</noscript>
