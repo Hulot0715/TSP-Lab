@@ -1,6 +1,6 @@
 # TSP Lab · 旅行商问题智能优化实验
 
-**[在线运行实验 →](https://hulot0715.github.io/TSP-Lab/)**　·　[查看基准报告](https://hulot0715.github.io/TSP-Lab/report/)
+**[实时实验](https://hulot0715.github.io/TSP-Lab/)**　·　**[参数对比](https://hulot0715.github.io/TSP-Lab/#compare)**　·　[基准报告](https://hulot0715.github.io/TSP-Lab/#report)　·　[实验历史](https://hulot0715.github.io/TSP-Lab/#history)
 
 在浏览器里设置城市数量、随机种子和算法参数，实时查看路线变化与收敛曲线。无需安装 Python。
 
@@ -39,7 +39,21 @@
 
 网页使用 Web Worker 在本地计算，每种算法运行一次。相同输入下，播放速度和是否同时运行其他算法不影响结果。网页与 Python 版使用相同的城市坐标生成规则，搜索随机数流和实现有差异，路线和成绩可能不同。
 
-**查看已有结果**　[基准报告](https://hulot0715.github.io/TSP-Lab/report/) 展示 Python 的多次重复实验。勾选算法可同步筛选统计表、路线、收敛曲线和参数对照。也可以[下载离线报告](results/index.html)。
+### 同一种算法怎样比较多组参数？
+
+打开[参数对比](https://hulot0715.github.io/TSP-Lab/#compare)，默认同时运行三组遗传算法，种群规模分别为 60、120 和 180。点击「开始实验」，在相同评估次数下比较路线和收敛速度。
+
+- **单变量实验**　选择一种算法和对照变量，点击「生成三组」。系统以 A 组为基础，替换现有分组，只改变指定参数。四种算法共提供 16 个预设。
+- **自定义分组**　可以添加、复制和删除分组，保留 2–6 组。点击组名展开参数，绿色字段表示组间存在差异。相同参数、相同种子会产生重合的路线和曲线。
+- **读懂排名**　每组共享城市坐标、搜索种子和评估预算，各有独立的搜索状态。排名按历史最短距离升序排列，改善幅度为本组第一条路线到当前最优路线的距离降幅。计算耗时仅统计各组搜索时间，受设备与浏览器计时精度影响。一次运行的排名不能代表所有地图与种子的平均表现。
+
+### 导航、报告与历史
+
+四个栏目在同一页面切换，支持浏览器前进和后退。切换栏目时运行中的实验会暂停，返回原栏目可继续。实时实验和参数对比各自保留独立设置。
+
+[基准报告](https://hulot0715.github.io/TSP-Lab/#report) 展示 Python 的多次重复实验。勾选算法可同步筛选统计表、路线、收敛曲线和参数对照。也可以[下载离线报告](https://github.com/Hulot0715/TSP-Lab/raw/refs/heads/main/results/index.html)。
+
+[实验历史](https://hulot0715.github.io/TSP-Lab/#history) 使用当前浏览器的 IndexedDB 保存最近 20 次已完成或主动停止的实验，支持查看、恢复、导出 JSON 和删除。恢复后可拖动时间轴回看已计算的路线，重新运行会从头开始。预览和仅暂停的实验不会自动存档。清理站点数据或关闭隐私窗口可能导致记录丢失，重要数据请及时导出。
 
 ### 在本地运行 Python 实验
 
@@ -110,9 +124,15 @@ python -m tsp_lab.report runs/full
 
 ### 开发与发布网页
 
-运行 `node --test tests/web.test.mjs` 验证网页算法，再用 `python -m http.server 8000 --bind 127.0.0.1 --directory web` 启动本地实验室，访问 [localhost:8000](http://localhost:8000/)。本地静态服务器仅提供实验室，基准报告可直接打开 `results/index.html`。
+在项目根目录运行以下命令，然后访问 [localhost:8000](http://localhost:8000/)。
 
-修改报告模板后，运行 `python -m tsp_lab.report results` 重新生成正式报告。将 `web/` 或 `results/index.html` 的改动提交到 `main` 后，[发布工作流](.github/workflows/pages.yml) 会测试网页计算引擎，并将实验室发布到站点首页、基准报告发布到 `report/`。个人实验保存在 `runs/`，不会发布。
+```bash
+node --test tests/web.test.mjs
+python scripts/build_site.py
+python -m http.server 8000 --bind 127.0.0.1 --directory build/site
+```
+
+每次修改网页或基准数据后，重新执行构建命令即可更新本地预览。将 `web/` 或 `results/results.json` 的改动提交到 `main` 后，[发布工作流](.github/workflows/pages.yml) 会运行测试并更新 GitHub Pages。旧的 `report/` 链接自动跳转到站内基准报告。离线 HTML 可用 `python -m tsp_lab.report results` 独立生成。
 
 ## 项目导航
 

@@ -237,12 +237,14 @@ function* swarm({n,length},random,cfg) {
 
 const solvers={SA:anneal,GA:genetic,ACO:colony,PSO:swarm};
 
-export function experiment({n,citySeed,seed,algorithms}) {
+export function experiment({n,citySeed,seed,algorithms,solver},clock) {
   const points=cities(n,citySeed), instance=problem(points);
   const searches=Object.entries(algorithms).map(([id,params])=>{
-    const stream=solvers[id](instance,randomSource(seed),params);
-    let best=Infinity,route,current;
+    // In comparison mode A–F are independent runs of the same solver.
+    const stream=solvers[solver ?? id](instance,randomSource(seed),params);
+    let best=Infinity,route,current,elapsed=0;
     return {id,advance(count) {
+      const start=clock?.();
       for(let i=0;i<count;i++) {
         current=stream.next().value;
         if(current.score<best-1e-8) {
@@ -250,7 +252,8 @@ export function experiment({n,citySeed,seed,algorithms}) {
           route=current.path.slice();
         }
       }
-      return {best,route,current:current.path.slice(),distance:instance.length(current.path)};
+      if(clock)elapsed+=clock()-start;
+      return {best,route,current:current.path.slice(),distance:instance.length(current.path),elapsed};
     }};
   });
   let used=0;

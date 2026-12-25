@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cities,experiment,schema} from '../web/engine.mjs';
 import {readFileSync} from 'node:fs';
+import {presets,groupsFor,differences} from '../web/compare.mjs';
+import {ranking} from '../web/records.mjs';
 
 const defaults=Object.fromEntries(Object.entries(schema).map(([id,s])=>[
   id,Object.fromEntries(Object.entries(s.fields).map(([key,field])=>[key,field[1]]))
@@ -69,4 +71,49 @@ test('Changing search seed leaves the map untouched',()=>{
   const a=experiment(params),b=experiment({...params,seed:900});
   assert.deepEqual(a.points,b.points);
   assert.notDeepEqual(a.advance(1).results.SA.route,b.advance(1).results.SA.route);
+});
+
+test('Every preset changes one parameter and reproduces the corresponding solo runs',()=>{
+  for(const [solver,choices] of Object.entries(presets)){
+    assert.deepEqual(Object.keys(choices).sort(),Object.keys(schema[solver].fields).sort());
+    for(const key of Object.keys(choices)){
+      const rows=groupsFor(solver,key);
+      assert.deepEqual(differences(rows),[key]);
+      const algorithms={A:rows[0],B:rows[1],C:rows[2]};
+      const run=experiment({...params,solver,algorithms});
+      const start=run.advance(1);
+      const end=run.advance(603);
+      for(const [id,settings] of Object.entries(algorithms)){
+        const solo=experiment({...params,algorithms:{[solver]:settings}});
+        // ACO's distance weight already affects the first constructed tour.
+        assert.deepEqual(start.results[id],solo.advance(1).results[solver]);
+        assert.deepEqual(end.results[id],solo.advance(603).results[solver]);
+      }
+    }
+  }
+});
+
+test('Six equal groups stay tied, elapsed time excludes intervals between samples',()=>{
+  const algorithms=Object.fromEntries([...('ABCDEF')].map(id=>[id,defaults.SA]));
+  let now=0;
+  const run=experiment({...params,solver:'SA',algorithms},()=>++now);
+  const start=run.advance(1);
+  now+=9999;
+  const end=run.advance(499);
+  const rows=ranking(start,end);
+  assert.equal(rows.length,6);
+  for(const r of rows){
+    assert.equal(r.rank,1);
+    assert.equal(r.elapsed,2);
+    assert.equal(r.gain,100*(1-end.results.A.best/start.results.A.best));
+    assert.deepEqual(end.results[r.id].route,end.results.A.route);
+  }
+});
+
+test('Ranking uses best distance, assigning equal ranks to ties',()=>{
+  const frame=values=>({results:Object.fromEntries(values.map((best,i)=>[i,{best}]))});
+  const rows=ranking(frame([100,100,100,100]),frame([90,50,50,25]));
+  assert.deepEqual(rows.map(r=>r.rank),[1,2,2,4]);
+  assert.deepEqual(rows.map(r=>r.id),['3','1','2','0']);
+  assert.equal(rows[0].gain,75);
 });

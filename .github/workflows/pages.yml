@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - scripts/build_site.py
       - tests/web.test.mjs
-      - results/index.html
       - results/results.json
       - .github/workflows/pages.yml
   workflow_dispatch:
@@ -27,18 +27,13 @@ jobs:
           persist-credentials: false
       - name: Verify the browser experiment engine
         run: |
-          node --check web/lab.mjs
-          node --check web/worker.mjs
+          for module in web/*.mjs; do node --check "$module"; done
           node --test tests/web.test.mjs
-      - name: Stage the live lab and reference report
-        run: |
-          test -s results/index.html
-          mkdir -p _site/report
-          cp web/index.html web/style.css web/*.mjs _site/
-          cp results/index.html _site/report/index.html
+      - name: Stage the single-page lab and benchmark data
+        run: python3 scripts/build_site.py
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: _site
+          path: build/site
 
   deploy:
     needs: package
