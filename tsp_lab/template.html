@@ -15,14 +15,19 @@ select,button{font:inherit;background:white;color:#173143;padding:6px 10px;borde
 th{font-weight:500;color:#506473;font-size:13px}th:first-child,td:first-child{text-align:left}
 tr.highlight{background:#edf7f3}td:first-child{font-weight:bold}small,footer{color:#526c76;font-size:13px}label{white-space:nowrap}
 #map{max-width:360px}#legend{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin-top:6px}
+#methods{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+#methods label{cursor:pointer;border:1px solid #c8d4d4;border-radius:6px;background:white;padding:5px 10px}
+#methods label:has(:checked){background:#edf7f3;border-color:#80b6ac}
+#methods input{accent-color:#007668;vertical-align:middle;margin:0 6px 2px 0}
 summary{cursor:pointer;font-weight:600}footer{margin-top:18px}#detail{font-size:14px}#sweep p{margin-top:10px}
 @media(max-width:850px){.grid{display:block}main{padding:16px 12px}section{padding:15px 12px}.filters{gap:6px}select{padding:4px 6px}}
 @media print{body{background:white}main{padding:0}.grid{display:grid}section{break-inside:avoid}button{display:none}table{font-size:11px}th,td{padding:3px}}
 </style>
 <main>
 <header><b class="brand">TSP <span>LAB</span></b><div class="filters"><label>城市种子　<select id="instance"></select></label><button onclick="window.print()">打印报告</button></div></header>
-<h1>哪种算法找到了更短的路线？</h1>
-<p id="intro"></p>
+<h1 id="title"></h1>
+<div id="methods" role="group" aria-label="选择实验"><b>选择实验</b></div>
+<p id="intro" aria-live="polite"></p>
 <section>
 <div class="row"><h2>同等评估次数下的表现</h2><small>按原始均值升序 · 距离越小越好</small></div>
 <div class="scroll"><table><thead><tr><th>算法</th><th>平均距离</th><th>标准差</th><th>中位数</th><th>最佳距离</th><th>高于下界</th><th>平均耗时 / ms</th><th>追加 2-opt 后均值</th></tr></thead><tbody id="scores"></tbody></table></div>
@@ -37,13 +42,20 @@ summary{cursor:pointer;font-weight:600}footer{margin-top:18px}#detail{font-size:
 <small>纵轴为历次运行的平均历史最短距离，横轴为候选路线评估次数。曲线不包含额外的 2-opt 优化。</small></section></div>
 <section id="sweep"><div class="row"><h2>单因素参数对照</h2><select aria-label="参数" id="param"></select></div>
 <p id="sweepNote"></p><div class="scroll"><table><thead><tr><th>取值</th><th>平均距离</th><th>标准差</th><th>最佳距离</th><th>平均耗时 / ms</th></tr></thead><tbody id="sweepRows"></tbody></table></div></section>
-<section><details><summary>实验方法与复现信息</summary><p id="method"></p><p>SA 按温度接受部分较差路线，GA 通过交叉和变异产生子代，ACO 根据边的信息素和距离构造路径，PSO 用交换序列更新排列。四种算法的单次评估成本不同。耗时只包含搜索，局部优化另计。</p><p>参考下界取带节点势的最小 1-树下界中的最大值。与下界的差距只给出相对误差上界，无法据此确认全局最优。</p><div id="settings"></div></details></section>
+<section><details><summary>实验方法与复现信息</summary><p id="method"></p><p>不同算法的单次评估成本不同。耗时只包含搜索，局部优化另计。</p><p>参考下界取带节点势的最小 1-树下界中的最大值。与下界的差距只给出相对误差上界，无法据此确认全局最优。</p><div id="settings"></div></details></section>
 <footer id="version"></footer>
 </main>
 <script>
 const data=__RESULTS__, colors=__COLORS__;
 const el=id=>document.getElementById(id), fmt=x=>x==null?'—':x.toFixed(2);
-const names=Object.keys(data.settings), labels={SA:'模拟退火',GA:'遗传算法',ACO:'蚁群算法',PSO:'离散粒子群'};
+const labels={SA:'模拟退火',GA:'遗传算法',ACO:'蚁群算法',PSO:'离散粒子群'};
+const methods={SA:'按温度接受部分较差路线',GA:'通过交叉和变异产生子代',ACO:'根据信息素和距离构造路径',PSO:'用交换序列更新排列'};
+const checks=Object.keys(data.settings).map(name=>{
+ const label=document.createElement('label'), input=document.createElement('input');
+ input.type='checkbox';input.value=name;input.checked=true;
+ label.append(input,name+' '+labels[name]);el('methods').append(label);
+ return input;
+});
 const options=(id,values)=>el(id).replaceChildren(...values.map(([value,text])=>new Option(text,value)));
 const cell=x=>'<td>'+x+'</td>';
 let current, runs;
@@ -59,7 +71,7 @@ function choose(){
  options('trial',runs.map((r,i)=>[i,(i===0?'原始最佳 · ':'种子 ')+r.seed]));
  showRoute();
 }
-function graph(){
+function graph(names){
  const series=names.map(name=>{
    const group=current.runs.filter(r=>r.algorithm===name);
    return group[0].trace.map(([n],i)=>[n,group.reduce((s,r)=>s+r.trace[i][1],0)/group.length]);
@@ -92,24 +104,39 @@ function sweep(){
 }
 function refresh(){
  current=data.instances[+el('instance').value];
- const rows=data.summary.filter(r=>r.city_seed===current.city_seed).sort((a,b)=>a.mean-b.mean);
+ const names=checks.filter(box=>box.checked).map(box=>box.value);
+ const single=names.length===1;
+ checks.forEach(box=>box.disabled=single&&box.checked);
+ const rows=data.summary.filter(r=>r.city_seed===current.city_seed&&names.includes(r.algorithm)).sort((a,b)=>a.mean-b.mean);
  const first=rows[0], fast=rows.reduce((a,b)=>a.seconds<b.seconds?a:b);
- el('intro').textContent=data.n+' 座城市，每种算法运行 '+data.repeats+' 次，每次评估 '+data.budget.toLocaleString()+' 条候选路线。'+first.algorithm+' 平均距离最短，'+fast.algorithm+' 平均耗时最低。';
+ el('title').textContent=single?labels[first.algorithm]+'单项实验':'哪种算法找到了更短的路线？';
+ const result=single?'平均距离 '+fmt(first.mean)+'，最佳距离 '+fmt(first.best)+'。':
+   first.algorithm+' 平均距离最短，'+fast.algorithm+' 平均耗时最低。';
+ el('intro').textContent=data.n+' 座城市，每种算法运行 '+data.repeats+' 次，每次评估 '+data.budget.toLocaleString()+' 条候选路线。'+result;
  el('scores').innerHTML=rows.map(r=>'<tr class="'+(r===first?'highlight':'')+'">'+cell('<span style="color:'+colors[r.algorithm]+'">'+r.algorithm+' · '+labels[r.algorithm]+'</span>')+[fmt(r.mean),fmt(r.std),fmt(r.median),fmt(r.best),fmt(r.gap_pct)+'%',fmt(r.seconds*1000),fmt(r.polished)].map(cell).join('')+'</tr>').join('');
  el('refs').textContent='1-树下界 '+fmt(current.lower)+'　/　最近邻 '+fmt(current.nearest)+'　/　最近邻 + 2-opt '+fmt(current.baseline);
- el('algo').value=first.algorithm; el('refine').checked=false;
- choose();graph();el('sweep').hidden=+el('instance').value!==0||!data.sweeps.length;
+ const previous=el('algo').value;
+ options('algo',names.map(n=>[n,n]));
+ el('algo').value=names.includes(previous)?previous:first.algorithm;
+ el('algo').disabled=single;el('refine').checked=false;
+ choose();graph(names);
+ const params=data.sweeps.filter(r=>names.includes(r.algorithm));
+ const keys=[...new Set(params.map(r=>r.algorithm+' / '+r.parameter))];
+ const key=el('param').value;
+ options('param',keys.map(k=>[k,k]));
+ if(keys.includes(key))el('param').value=key;
+ el('sweep').hidden=+el('instance').value!==0||!keys.length;
+ if(!el('sweep').hidden)sweep();
+ el('settings').replaceChildren(...names.map(n=>{
+   const p=document.createElement('p');
+   p.textContent=n+' · '+methods[n]+'。'+Object.entries(data.settings[n]).map(([k,v])=>k+' = '+v).join('，');
+   return p;
+ }));
 }
 options('instance',data.instances.map((c,i)=>[i,c.city_seed]));
-options('algo',names.map(n=>[n,n]));
-if(data.sweeps.length){
- const keys=[...new Set(data.sweeps.map(r=>r.algorithm+' / '+r.parameter))];
- options('param',keys.map(k=>[k,k]));sweep();
-}
 el('version').textContent='TSP LAB　 /　 Python '+data.python+'　 /　 NumPy '+data.numpy+'　 /　 '+data.platform;
 el('method').textContent='搜索种子 '+data.seed+' 至 '+(data.seed+data.repeats-1)+'。坐标由独立随机源生成，距离为未取整的欧氏距离。标准差使用样本标准差，单次运行时留空。';
-names.forEach(n=>{let p=document.createElement('p');p.textContent=n+' · '+Object.entries(data.settings[n]).map(([k,v])=>k+' = '+v).join('，');el('settings').append(p)});
-for(const [id,handler] of Object.entries({instance:refresh,algo:choose,trial:showRoute,refine:showRoute,param:sweep}))el(id).onchange=handler;
+for(const [id,handler] of Object.entries({methods:refresh,instance:refresh,algo:choose,trial:showRoute,refine:showRoute,param:sweep}))el(id).onchange=handler;
 refresh();
 </script>
 </html>

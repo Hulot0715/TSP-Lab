@@ -10,7 +10,8 @@ def main():
     parser = argparse.ArgumentParser(description="Euclidean TSP benchmarking lab")
     parser.add_argument("--cities", type=int, default=50)
     parser.add_argument("--instances", type=int, nargs="+", default=[24341])
-    parser.add_argument("--algorithms", choices=SOLVERS, nargs="+", default=list(SOLVERS))
+    parser.add_argument("--algorithms", choices=SOLVERS, nargs="+", default=list(SOLVERS),
+                        help="Run one solver or compare a subset, e.g. SA GA (default: all)")
     parser.add_argument("--seed", type=int, default=42, help="First search seed")
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--budget", type=int, default=20000)

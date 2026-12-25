@@ -4,10 +4,14 @@ import random
 import tempfile
 import unittest
 from argparse import Namespace
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
+from tsp_lab.__main__ import main
 from tsp_lab.experiment import benchmark, describe
 from tsp_lab.problem import delta, instance, lengths, lower_bound, nearest, polish
 from tsp_lab.report import render
@@ -15,7 +19,7 @@ from tsp_lab.solvers import SOLVERS, attract, ordered, solve
 
 
 class GeometryTests(unittest.TestCase):
-    def test_legacy_coordinates_and_rng_isolation(self):
+    def test_coordinate_order_and_rng_isolation(self):
         np.random.seed(24341)
         expected = np.column_stack([np.random.uniform(0, 1000, 50) for _ in range(2)])
         state = np.random.get_state()
@@ -91,6 +95,25 @@ class SearchTests(unittest.TestCase):
 
 
 class ResultsTests(unittest.TestCase):
+    def test_algorithm_subsets_from_cli(self):
+        for size in (1, 2, 3):
+            for names in itertools.combinations(SOLVERS, size):
+                with self.subTest(names=names), tempfile.TemporaryDirectory() as folder:
+                    argv = ["tsp_lab", "--algorithms", *names, "--cities", "6",
+                            "--budget", "90", "--repeats", "2", "--sweep", "--out", folder]
+                    with patch("sys.argv", argv), redirect_stdout(StringIO()):
+                        main()
+                    out = Path(folder)
+                    data = json.loads((out / "results.json").read_text(encoding="utf-8"))
+                    self.assertEqual(list(data["settings"]), list(names))
+                    self.assertEqual([r["algorithm"] for r in data["summary"]], list(names))
+                    self.assertEqual({r["algorithm"] for r in data["sweeps"]}, set(names))
+                    runs = data["instances"][0]["runs"]
+                    self.assertCountEqual([(r["algorithm"], r["seed"]) for r in runs],
+                                          itertools.product(names, (42, 43)))
+                    self.assertEqual((out / "routes.svg").read_text().count("<polygon"), size)
+                    self.assertTrue((out / "index.html").is_file())
+
     def test_end_to_end(self):
         with tempfile.TemporaryDirectory() as directory:
             args = Namespace(out=directory, cities=8, seed=20, instances=[3, 7],
