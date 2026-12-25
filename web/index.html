@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TSP Lab · 实时路线优化实验</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2308755e'/%3E%3Cpath d='M8 21L13 8L24 13L21 24Z' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="lab.mjs"></script>
+</head>
+<body>
+<header><nav>
+  <a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#08755e"/><path d="M9 22L14 9L25 14L22 25Z" stroke="#a9f5cd" stroke-width="2" fill="none"/><g fill="white"><circle cx="9" cy="22" r="3"/><circle cx="14" cy="9" r="3"/><circle cx="25" cy="14" r="3"/><circle cx="22" cy="25" r="3"/></g></svg>TSP Lab</a>
+  <div class="tabs"><a href="./" aria-current="page">实时实验</a><a href="report/">基准报告</a></div>
+  <a class="github" href="https://github.com/Hulot0715/TSP-Lab" target="_blank" rel="noopener">GitHub <i data-icon="external"></i></a>
+</nav></header>
+<main>
+  <div class="heading"><h1>旅行商算法实验室</h1><div class="actions">
+    <button id="help"><i data-icon="help"></i>使用说明</button>
+    <button id="export" disabled><i data-icon="download"></i>导出结果</button>
+  </div></div>
+  <div class="workspace">
+    <aside class="panel">
+      <form id="config">
+        <fieldset id="fields">
+          <div class="row"><h2><i data-icon="sliders"></i>实验设置</h2><button type="button" id="defaults" class="link"><i data-icon="reset"></i>恢复默认</button></div>
+          <div id="basic" class="inputs"></div>
+          <div class="row sectionTitle"><h2>选择算法</h2><small>展开调整参数</small></div>
+          <div id="algorithms"></div>
+        </fieldset>
+        <p id="error" role="alert" hidden></p>
+        <div class="controls">
+          <button type="button" id="edit" hidden>修改设置</button>
+          <button type="submit" class="primary" id="run" disabled>准备实验</button>
+          <button type="button" id="stop" title="停止实验" aria-label="停止实验" hidden><i data-icon="stop"></i></button>
+        </div>
+      </form>
+    </aside>
+    <div class="results">
+      <section class="metrics" id="metrics" aria-label="各算法最优距离，点击切换路线"></section>
+      <div class="plots">
+        <section class="panel plot">
+          <div class="row"><h2><i data-icon="nodes"></i>路线演化</h2>
+            <div class="switch"><button aria-pressed="true" id="best">最优</button><button aria-pressed="false" id="current">当前</button></div>
+          </div>
+          <div class="row caption"><strong id="focus"></strong><span id="distance"></span></div>
+          <div class="map"><svg id="route" role="img" viewBox="-43 -43 1086 1086" aria-label="闭合路线与城市坐标"></svg></div>
+          <div class="foot"><span id="mapInfo"></span><label><input type="checkbox" id="numbers">城市编号</label></div>
+        </section>
+        <section class="panel plot">
+          <div class="row"><h2><i data-icon="chart"></i>收敛过程</h2><small>历史最短距离</small></div>
+          <div id="legend" class="caption"></div>
+          <div class="chart" id="chartArea">
+            <svg id="chart" role="img" aria-label="距离随评估次数变化"></svg>
+            <div id="tip" hidden></div>
+          </div>
+          <div class="foot"><span>横轴 · 评估次数</span><label><input type="checkbox" id="zoom">放大后半段</label></div>
+        </section>
+      </div>
+      <section class="panel progress">
+        <div class="row"><div class="indicator"><span id="status" role="status">正在准备</span><span id="counter"></span></div>
+          <label class="speed">速度 <select id="speed"><option value="110">0.5×</option><option value="55" selected>1×</option><option value="13">4×</option><option value="0">极速</option></select></label>
+        </div>
+        <input type="range" id="timeline" min="0" max="1" value="0" disabled aria-label="回看已计算的路线">
+        <div class="row"><small id="hint"></small><span id="percent"></span></div>
+      </section>
+    </div>
+  </div>
+  <footer>在当前浏览器中计算，数据不上传。<a href="report/">查看 Python 基准实验 →</a></footer>
+</main>
+<dialog id="guide">
+  <form method="dialog"><div class="row"><h2>如何使用实验室</h2><button aria-label="关闭说明">关闭</button></div></form>
+  <h3>1　固定地图，选择算法</h3>
+  <p>城市分布在 1000 × 1000 的平面内。城市数和地图种子确定坐标，搜索种子决定算法的随机过程。保持地图不变，修改搜索种子可以观察不同运行的差异。</p>
+  <h3>2　展开参数，开始实验</h3>
+  <p>每种算法都使用相同的路线评估次数，包含初始化。预览会先计算前 200 次，开始后从第 1 次演示完整过程。调整速度只改变展示节奏。暂停后可继续，停止后可修改参数。</p>
+  <p>SA 的初温等于平均距离乘初温倍数，每轮结束乘降温系数。GA 每代保留两个精英。ACO 的 α 和 β 控制信息素与短边的影响。PSO 用交换序列更新排列，学习上限控制向个体或群体最佳靠拢的程度。</p>
+  <h3>3　比较与回看</h3>
+  <p>点击距离卡切换路线。「最优」显示截至该时刻最短的闭合路线，「当前」显示当次评估的路线，SA 显示接受或拒绝提案后的状态。折线记录各采样点的历史最优距离。暂停、停止或完成后，拖动进度条回看。导出包含设置、坐标、最优路线和收敛记录的 JSON。</p>
+  <p>网页每次运行一轮。相同参数可在本页复现，城市坐标与 Python 版一致。搜索随机数流和实现不同，结果可能有差异。多次运行统计见基准报告。</p>
+</dialog>
+<noscript>请启用 JavaScript 以运行实验。</noscript>
+</body>
+</html>
