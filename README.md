@@ -1,5 +1,7 @@
 # TSP Lab · 旅行商问题智能优化实验
 
+**[在线体验 →](https://hulot0715.github.io/TSP-Lab/)**　直接在浏览器中切换地图、勾选算法，查看路线和收敛曲线。
+
 同一张地图，四种搜索方法。项目把模拟退火（SA）、遗传算法（GA）、蚁群算法（ACO）和离散粒子群（PSO）放在同一套 Python 实验中，比较路线长度、稳定性、搜索开销和局部优化的收益。
 
 **[选择实验](#选择实验)** · [阅读实验报告](REPORT.md) · [下载交互报告](https://github.com/Hulot0715/TSP-Lab/raw/refs/heads/main/results/index.html) · [逐次数据](results/runs.csv) · [参数对照](results/sweeps.csv)
@@ -19,7 +21,7 @@
 
 ## 快速开始
 
-**只看已有结果**　[下载 index.html](https://github.com/Hulot0715/TSP-Lab/raw/refs/heads/main/results/index.html) 后用浏览器打开，无需安装 Python。勾选想研究的算法，统计表、路线选择、收敛曲线和参数对照会一起更新。切换城市种子可查看其他地图。筛选只影响当前视图，原始数据保持不变。
+**查看已有结果**　[打开在线交互报告](https://hulot0715.github.io/TSP-Lab/)，无需下载或安装 Python。勾选想研究的算法，统计表、路线选择、收敛曲线和参数对照会一起更新。切换城市种子可查看其他地图。筛选只影响当前视图，原始数据保持不变。
 
 重新运行需要 Python 3.10+ 和 NumPy。建议使用独立虚拟环境。在项目根目录执行以下命令。
 
@@ -85,6 +87,8 @@ python -m tsp_lab.report runs/full
 ```
 
 第二条命令从已有的 `results.json` 重建 HTML 和 SVG，无需重新运行算法。使用 `python -m tsp_lab --help` 查看全部参数。
+
+**更新在线报告**　如果修改了报告模板，可运行 `python -m tsp_lab.report results` 重新生成正式报告。将更新后的 `results/index.html` 提交到 `main` 后，[发布工作流](.github/workflows/pages.yml) 会自动更新 GitHub Pages。个人实验保存在 `runs/`，不会发布。
 
 ## 项目导航
 
